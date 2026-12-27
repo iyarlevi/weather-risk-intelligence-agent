@@ -1,5 +1,6 @@
 // Weather Risk Intelligence: chat UI.
-// A plain client of the HTTP API: POST /chat for the agent, GET /rankings for the side panel.
+// A plain client of the HTTP API: POST /chat for the agent, GET /rankings for the ranking panel.
+// The map lives in map.js.
 // No framework or build step, so the server can serve this folder as-is.
 
 const $ = (id) => document.getElementById(id);
@@ -55,11 +56,19 @@ function renderMarkdown(text) {
 }
 
 function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
-function hideWelcome() { const w = $("welcome"); if (w) w.remove(); }
+// A question as a full-width row you can click (examples and follow-ups).
+function questionRow(q) {
+  return el("li", {}, el("button", { class: "question", type: "button", onclick: () => ask(q) }, q));
+}
+function startConversation() {
+  const w = $("welcome");
+  if (w) w.remove();
+  $("layout").classList.add("chatting");  // on phones this gives the chat the whole screen
+}
 
 // ------------------------------------------------------------------ rendering
 function renderUser(text) {
-  hideWelcome();
+  startConversation();
   messagesEl.append(el("div", { class: "msg user" }, text));
   scrollToBottom();
 }
@@ -69,12 +78,17 @@ function renderAgent(resp, { restored = false } = {}) {
   const card = el("div", { class: "msg agent" });
   card.append(renderMarkdown(a.answer));
 
+  // Scores are 0-100, so the bar's width is the score itself.
   if (a.ranking.length) {
     card.append(
       el("table", { class: "result" },
-        el("thead", {}, el("tr", {}, el("th", {}, "#"), el("th", {}, "Hub"), el("th", {}, "Score"), el("th", {}, "Main driver"))),
+        el("thead", {}, el("tr", {}, el("th", {}, "Hub"), el("th", { class: "num" }, "Score"), el("th", {}, "Main driver"))),
         el("tbody", {}, a.ranking.map((r) =>
-          el("tr", {}, el("td", {}, r.rank), el("td", {}, r.name), el("td", { class: "num" }, r.score.toFixed(1)), el("td", {}, r.note))
+          el("tr", {},
+            el("td", { class: "name" }, `${r.rank}. ${r.name}`,
+              el("span", { class: "bar", style: `width:${Math.max(0, Math.min(100, r.score))}%` })),
+            el("td", { class: "num" }, r.score.toFixed(1)),
+            el("td", { class: "note" }, r.note))
         ))
       )
     );
@@ -83,9 +97,9 @@ function renderAgent(resp, { restored = false } = {}) {
   // Key figures only when there's no ranking table (a ranking already shows its numbers).
   if (a.key_figures.length && !a.ranking.length) {
     card.append(el("div", { class: "figures" }, a.key_figures.slice(0, 8).map((f) =>
-      el("div", { class: "figure", title: `from ${f.source_tool}` },
+      el("div", { class: "figure" },
         el("span", { class: "v" }, `${f.value}${f.unit === "%" ? "%" : ""}`),
-        f.unit !== "%" ? ` ${f.unit}` : "",
+        f.unit !== "%" ? el("span", { class: "u" }, ` ${f.unit}`) : null,
         el("span", { class: "l" }, f.label))
     )));
   }
@@ -93,35 +107,36 @@ function renderAgent(resp, { restored = false } = {}) {
   const list = (title, items) => items.length
     ? el("details", {}, el("summary", {}, `${title} (${items.length})`), el("ul", {}, items.map((x) => el("li", {}, x))))
     : null;
-  card.append(
+  card.append(el("div", { class: "more" },
     list("Reasoning", a.reasoning),
     list("Assumptions", a.assumptions),
     list("Data sources", a.data_sources),
-  );
-
-  card.append(el("div", { class: "answer-meta" },
-    el("span", { class: `badge conf-${a.confidence}`, title: a.confidence_reason }, `confidence: ${a.confidence}`),
-    restored ? null : el("span", { class: "badge" }, `${(resp.latency_ms / 1000).toFixed(1)}s`),
   ));
-  card.append(el("div", { class: "hint", style: "margin-top:4px" }, a.confidence_reason));
+
+  card.append(el("p", { class: "answer-meta" },
+    el("span", { class: `conf conf-${a.confidence}` },
+      `${a.confidence[0].toUpperCase()}${a.confidence.slice(1)} confidence.`),
+    ` ${a.confidence_reason}`,
+    restored ? null : ` Answered in ${(resp.latency_ms / 1000).toFixed(1)} s.`,
+  ));
 
   // The server's grounding check: numbers the AI quoted that no tool returned.
   for (const w of resp.grounding_warnings) {
-    card.append(el("div", { class: "warning" }, "⚠ Unverified: ", w));
+    card.append(el("p", { class: "warning" }, "Unverified: ", w));
   }
 
   if (a.follow_up_suggestions.length) {
-    card.append(el("div", { class: "followups" }, a.follow_up_suggestions.map((q) =>
-      el("button", { class: "chip", type: "button", onclick: () => ask(q) }, q))));
+    card.append(el("ul", { class: "followups" }, a.follow_up_suggestions.map(questionRow)));
   }
 
   messagesEl.append(card);
   scrollToBottom();
+  HubMap.mention([...a.hubs, ...a.ranking.map((r) => r.hub_id)]);
   if (!restored) speak(a.answer);
 }
 
 function renderError(text) {
-  messagesEl.append(el("div", { class: "msg agent error" }, "⚠ ", text));
+  messagesEl.append(el("div", { class: "msg agent error" }, text));
   scrollToBottom();
 }
 
@@ -132,6 +147,7 @@ async function ask(question) {
   question = question.trim();
   if (!question || busy) return;
   busy = true;
+  HubMap.select(null);  // close the hub card; the answer highlights its own hubs
   sendBtn.disabled = true;
   inputEl.value = "";
   autoGrow();
@@ -182,65 +198,118 @@ $("new-chat").addEventListener("click", async () => {
   if (sessionId) fetch(`/chat/${encodeURIComponent(sessionId)}`, { method: "DELETE" }).catch(() => {});
   setSession(null);
   messagesEl.replaceChildren(welcomeNode);
+  $("layout").classList.remove("chatting", "map-open");
+  $("map-toggle").setAttribute("aria-expanded", "false");
+  HubMap.mention([]);
   inputEl.focus();
 });
 
 // Example questions on the welcome screen.
 const welcomeNode = $("welcome");
-$("examples").append(...EXAMPLES.map((q) => el("button", { class: "chip", type: "button", onclick: () => ask(q) }, q)));
+$("examples").append(...EXAMPLES.map(questionRow));
 
-// ------------------------------------------------------------------ ranking panel
-const HAZARD_LABELS = {
-  composite: "overall", winter: "winter", hurricane_wind: "hurricane & wind",
-  flood: "flood", severe_storm: "tornado & hail", heat: "heat",
-};
+// ------------------------------------------------------------------ map + ranking panel
+// One hazard choice drives both the map and the ranking.
+const HAZARD_LABELS = Object.fromEntries([["composite", "Overall"], ...HubMap.HAZARDS]);
+let hazard = "composite";
+
+// The question asked about a hub follows the selected hazard.
+function hubQuestion(name) {
+  return hazard === "composite"
+    ? `Why does the ${name} hub have this overall weather risk score?`
+    : `Explain the ${name} hub's ${HAZARD_LABELS[hazard].toLowerCase()} risk score.`;
+}
+
+function scoreBar(r) {
+  return el("span", { class: "track" }, el("i", { class: `tier-${r.tier}`, style: `width:${r.score}%` }));
+}
 
 async function loadRanking() {
-  const hazard = $("rank-hazard").value;
-  const region = $("rank-region").value;
+  const wanted = hazard;
   const params = new URLSearchParams({ hazard });
-  if (region) params.set("region", region);
+  if ($("rank-region").value) params.set("region", $("rank-region").value);
   const list = $("ranking-list");
   try {
     const res = await fetch(`/rankings?${params}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
-    list.replaceChildren(...rows.map((r) => el("li", {
-      title: `${r.tier} · main driver: ${r.top_driver}`,
-      // Clicking a hub asks the agent to explain it (follows the selected hazard).
-      onclick: () => ask(hazard === "composite"
-        ? `Why does the ${r.name} hub have this overall weather risk score?`
-        : `Explain the ${r.name} hub's ${HAZARD_LABELS[hazard]} risk score.`),
-    },
-      el("span", { class: "rank-no" }, r.rank),
-      el("div", {},
-        el("div", { class: "rank-name" }, r.name, " ", el("small", {}, r.region)),
-        el("div", { class: "bar" }, el("span", { class: `bg-${r.tier}`, style: `width:${r.score}%` }))),
-      el("span", { class: `score-pill tier-${r.tier}` }, r.score.toFixed(1)),
+    if (wanted !== hazard) return;  // the hazard changed while this was loading
+    list.replaceChildren(...rows.map((r) => el("li", {},
+      el("button", {
+        type: "button",
+        title: `${r.tier}. Main driver: ${r.top_driver}`,
+        onclick: () => { if (isNarrow()) setRankingOpen(false); ask(hubQuestion(r.name)); },
+      },
+        el("span", { class: "no" }, r.rank), el("span", {}, r.name), scoreBar(r),
+        el("span", { class: "num" }, r.score.toFixed(1))),
     )));
   } catch (err) {
-    list.replaceChildren(el("li", {}, `Couldn't load ranking: ${err.message}`));
+    list.replaceChildren(el("li", {}, `Couldn't load the ranking: ${err.message}`));
   }
 }
-// The ranking panel is hidden by default; this button opens and closes it.
+
+function setHazard(next) {
+  hazard = next;
+  for (const b of $("hazards").children) b.setAttribute("aria-pressed", String(b.dataset.hazard === next));
+  $("ranking-title").textContent = `${HAZARD_LABELS[next]} risk`;
+  $("legend-note").textContent = next === "composite"
+    ? "Spokes, clockwise from top: winter, wind, flood, storms, heat"
+    : `Bright spoke: ${HAZARD_LABELS[next].toLowerCase()} score`;
+  HubMap.setHazard(next);
+  HubMap.select(null);
+  loadRanking();
+}
+$("hazards").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) setHazard(b.dataset.hazard);
+});
+$("rank-region").addEventListener("change", loadRanking);
+
+// Selecting a hub on the map opens a card with its five hazard scores. It doesn't ask the
+// agent by itself: that costs an API call, so it needs the button.
+HubMap.onSelect = (entry) => {
+  const card = $("hub-card");
+  card.hidden = !entry;
+  if (!entry) return;
+  card.classList.toggle("at-right", entry.hub.lon < -100);  // don't cover the western hubs
+  const total = entry.scores.composite;
+  card.replaceChildren(
+    el("button", { class: "close", type: "button", "aria-label": "Close", onclick: () => HubMap.select(null) }, "×"),
+    el("h2", {}, entry.hub.name),
+    el("p", { class: "sub" }, `${total.tier} overall, ${total.score.toFixed(1)} of 100`),
+    ...HubMap.HAZARDS.map(([key, label]) => el("div", { class: "row" },
+      el("span", {}, label), scoreBar(entry.scores[key]), el("span", { class: "num" }, entry.scores[key].score.toFixed(0)))),
+    el("button", { class: "btn-signal", type: "button",
+      onclick: () => ask(hubQuestion(entry.hub.name)) }, `Ask about ${entry.hub.name}`),
+  );
+};
+
+// The ranking is hidden by default; this button opens and closes it.
+const isNarrow = () => window.matchMedia("(max-width: 900px)").matches;
 const rankingToggle = $("ranking-toggle");
-rankingToggle.addEventListener("click", () => {
-  const panel = $("ranking-panel");
-  const open = panel.hidden;  // currently hidden -> open it
-  panel.hidden = !open;
-  $("layout").classList.toggle("ranking-hidden", !open);
+function setRankingOpen(open) {
+  $("ranking-panel").hidden = !open;
   rankingToggle.setAttribute("aria-expanded", String(open));
-  $("ranking-toggle-label").textContent = open ? "Hide hub ranking" : "Show hub ranking";
+  rankingToggle.textContent = open ? "Hide hub ranking" : "Show hub ranking";
+}
+rankingToggle.addEventListener("click", () => setRankingOpen($("ranking-panel").hidden));
+$("ranking-close").addEventListener("click", () => { setRankingOpen(false); rankingToggle.focus(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { setRankingOpen(false); HubMap.select(null); }
 });
 
-$("rank-hazard").addEventListener("change", loadRanking);
-$("rank-region").addEventListener("change", loadRanking);
+// Phones only: bring the map back during a conversation.
+$("map-toggle").addEventListener("click", () => {
+  const open = $("layout").classList.toggle("map-open");
+  $("map-toggle").setAttribute("aria-expanded", String(open));
+});
 
 async function loadStatus() {
   try {
     const h = await (await fetch("/health")).json();
     $("data-status").textContent =
-      `Data: ${h.history_window.replace("..", " to ")} · ${h.hubs} hubs` +
-      (h.llm_configured ? "" : " · ⚠ no API key configured");
+      `${h.hubs} hubs, daily weather from ${h.history_window.replace("..", " to ")}.` +
+      (h.llm_configured ? "" : " No API key is set, so questions can't be answered yet.");
   } catch (_) {}
 }
 
@@ -298,7 +367,12 @@ async function restoreHistory() {
 }
 
 // ------------------------------------------------------------------ start
-loadRanking();
+async function start() {
+  // The map first, so a restored conversation can highlight its hubs. The chat works without it.
+  try { await HubMap.load(); } catch (err) { $("legend-note").textContent = `Couldn't load the map: ${err.message}`; }
+  restoreHistory();
+}
+setHazard("composite");
 loadStatus();
-restoreHistory();
-inputEl.focus();
+start();
+if (!isNarrow()) inputEl.focus();  // on phones this would pop up the keyboard

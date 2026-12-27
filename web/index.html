@@ -3,77 +3,105 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#17358f" />
   <title>Weather Risk Agent</title>
+  <!-- One variable family: its width axis gives wide headings and narrow chart labels.
+       If Google Fonts is blocked, the page falls back to the system font. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&display=swap" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317358f'/%3E%3Cpath d='M16 16V4M16 16l9-3M16 16l6 8M16 16l-7 10M16 16l-6-2' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23ffa14a'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">⛈</span>
-      <div>
-        <h1>Weather Risk Intelligence</h1>
-        <p class="subtitle">Which distribution hubs are most exposed to weather disruption?</p>
-      </div>
-    </div>
-    <div class="topbar-actions">
-      <button id="ranking-toggle" class="btn-secondary" type="button"
-        aria-controls="ranking-panel" aria-expanded="false">📊 <span id="ranking-toggle-label" class="wide-only">Show hub ranking</span><span class="narrow-only">Ranking</span></button>
-      <label class="toggle" title="Read answers aloud">
-        <input type="checkbox" id="speak-toggle" /> 🔊 Read aloud
-      </label>
-      <button id="new-chat" class="btn-secondary" type="button">New chat</button>
-    </div>
-  </header>
+  <main class="layout" id="layout">
 
-  <main class="layout ranking-hidden" id="layout">
-    <!-- Left: deterministic ranking straight from the API (no LLM involved) -->
-    <aside class="panel ranking-panel" id="ranking-panel" aria-label="Hub ranking" hidden>
-      <div class="panel-head">
-        <h2>Hub ranking</h2>
-        <span class="hint" title="Computed by the deterministic scoring model, not by the AI">model score</span>
-      </div>
-      <div class="filters">
-        <select id="rank-hazard" aria-label="Rank by">
-          <option value="composite">Overall risk</option>
-          <option value="winter">Winter</option>
-          <option value="hurricane_wind">Hurricane &amp; wind</option>
-          <option value="flood">Flood</option>
-          <option value="severe_storm">Tornado &amp; hail</option>
-          <option value="heat">Heat</option>
-        </select>
-        <select id="rank-region" aria-label="Region">
-          <option value="">All regions</option>
-          <option>Midwest</option>
-          <option>Northeast</option>
-          <option>South</option>
-          <option>West</option>
-        </select>
-      </div>
-      <ol id="ranking-list" class="ranking-list"></ol>
-      <p class="hint small">Click a hub to ask why it scores that way.</p>
-      <p id="data-status" class="hint small"></p>
-    </aside>
+    <!-- The chart: every hub on the map, drawn from the scoring API (no LLM involved) -->
+    <section class="chart" aria-label="Hub risk map">
+      <header class="chart-head">
+        <p class="brand">Weather Risk Intelligence</p>
+        <h1>Which hubs will weather hit hardest?</h1>
+      </header>
 
-    <!-- Right: the conversation with the agent -->
-    <section class="panel chat-panel" aria-label="Chat">
+      <div class="map-wrap" id="map-wrap">
+        <svg id="map" viewBox="0 0 975 610" role="group" aria-label="US map of distribution hubs">
+          <path id="map-land" class="land" />
+          <path id="map-borders" class="borders" />
+          <g id="map-hubs"></g>
+        </svg>
+        <!-- Filled when a hub is selected -->
+        <div id="hub-card" class="hub-card" hidden></div>
+      </div>
+
+      <footer class="chart-foot">
+        <div class="hazards" id="hazards" role="group" aria-label="Show risk by hazard">
+          <button type="button" data-hazard="composite" aria-pressed="true">Overall</button>
+          <button type="button" data-hazard="winter" aria-pressed="false">Winter</button>
+          <button type="button" data-hazard="hurricane_wind" aria-pressed="false">Hurricane &amp; wind</button>
+          <button type="button" data-hazard="flood" aria-pressed="false">Flood</button>
+          <button type="button" data-hazard="severe_storm" aria-pressed="false">Tornado &amp; hail</button>
+          <button type="button" data-hazard="heat" aria-pressed="false">Heat</button>
+        </div>
+        <div class="legend">
+          <span class="key"><i class="dot tier-Low"></i>Low</span>
+          <span class="key"><i class="dot tier-Moderate"></i>Moderate, 20+</span>
+          <span class="key"><i class="dot tier-Elevated"></i>Elevated, 40+</span>
+          <span class="key"><i class="dot tier-High"></i>High, 60+</span>
+          <span class="key legend-note" id="legend-note"></span>
+        </div>
+      </footer>
+
+      <!-- Hidden by default; opened with "Show hub ranking" -->
+      <aside class="ranking-panel" id="ranking-panel" aria-label="Hub ranking" hidden>
+        <div class="panel-head">
+          <h2 id="ranking-title">Overall risk</h2>
+          <select id="rank-region" aria-label="Region">
+            <option value="">All regions</option>
+            <option>Midwest</option>
+            <option>Northeast</option>
+            <option>South</option>
+            <option>West</option>
+          </select>
+          <button id="ranking-close" class="close" type="button" aria-label="Close ranking">×</button>
+        </div>
+        <ol id="ranking-list" class="ranking-list"></ol>
+        <p class="hint">Select a hub to ask why it scores that way.</p>
+      </aside>
+    </section>
+
+    <!-- The conversation with the agent -->
+    <section class="chat" aria-label="Chat">
+      <div class="toolbar">
+        <button id="ranking-toggle" class="btn-quiet" type="button"
+          aria-controls="ranking-panel" aria-expanded="false">Show hub ranking</button>
+        <button id="map-toggle" class="btn-quiet narrow-only" type="button" aria-expanded="false">Map</button>
+        <span class="spacer"></span>
+        <label class="btn-quiet toggle"><input type="checkbox" id="speak-toggle" /> Read aloud</label>
+        <button id="new-chat" class="btn-quiet" type="button">New chat</button>
+      </div>
+
       <div id="messages" class="messages" aria-live="polite">
         <div class="welcome" id="welcome">
-          <h2>Ask about hub weather risk</h2>
-          <p>Every number comes from public data (Open-Meteo, FEMA, NOAA) and a deterministic scoring
-            model. The AI picks which data to use and explains it.</p>
-          <div class="examples" id="examples"></div>
+          <h2>Ask about any hub</h2>
+          <p>Scores come from public weather and hazard records and a fixed scoring model.
+            The AI looks them up and explains them.</p>
+          <ul class="examples" id="examples"></ul>
+          <p id="data-status" class="hint"></p>
         </div>
       </div>
 
       <form id="chat-form" class="composer">
-        <button id="mic" class="btn-icon" type="button" title="Speak your question" hidden>🎤</button>
-        <textarea id="input" rows="1" maxlength="2000"
-          placeholder="e.g. Which Midwest hubs are most exposed to winter disruption?"></textarea>
+        <textarea id="input" rows="1" maxlength="2000" aria-label="Your question"
+          placeholder="Ask about a hub or hazard"></textarea>
+        <button id="mic" class="btn-icon" type="button" aria-label="Speak your question" title="Speak your question" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+        </button>
         <button id="send" class="btn-primary" type="submit">Ask</button>
       </form>
     </section>
   </main>
 
+  <script src="/static/map.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

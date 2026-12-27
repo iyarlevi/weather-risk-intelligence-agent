@@ -52,8 +52,9 @@ uv run uvicorn app.api.main:app --reload
 
 - **Chat** with follow-up memory. Each answer shows its ranking table or key figures, a
   confidence badge, and expandable reasoning, assumptions and data sources.
-- **Hub ranking panel** from the deterministic model (no AI), filterable by hazard and region.
-  Hidden by default; open it with "📊 Show hub ranking". Click a hub to ask why it scores that way.
+- **Hub risk map** from the deterministic model (no AI). Each hub is a dot coloured by risk tier, with five spokes showing its hazard scores. Hubs named in an answer light up.
+- **Hub ranking panel**, filterable by hazard and region.
+  Hidden by default; open it with "Show hub ranking". Click a hub to ask why it scores that way.
 - **Voice (bonus)**: 🎤 for speech-to-text and "Read aloud" for spoken answers, both through
   the browser's Web Speech API (Chrome, Edge, Safari). No extra server or keys needed.
 - Plain HTML/CSS/JS in `web/`, served by FastAPI. No build step. Light and dark mode, works on phones.
