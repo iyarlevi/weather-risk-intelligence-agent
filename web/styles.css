@@ -117,6 +117,18 @@ h1 {
 .hub.top .hub-label, .hub:hover .hub-label { fill: #fff; font-weight: 600; }
 .hub:hover .halo, .hub:focus-visible .halo, .hub.selected .halo, .hub.mentioned .halo { opacity: 1; }
 .hub.selected .hub-label, .hub.mentioned .hub-label { fill: var(--signal); font-weight: 600; }
+
+/* A hub under an active NOAA alert: a ring that pulses outwards (a plain ring if the user
+   prefers no motion). Red when NOAA rates the alert Severe or Extreme. */
+.alert-ring { display: none; fill: none; stroke: #fff; stroke-width: 1.5; }
+.alert .alert-ring { display: block; animation: pulse 2.4s var(--ease) infinite; }
+.alert-severe .alert-ring { stroke: var(--high); stroke-width: 2.5; }
+@keyframes pulse { from { transform: scale(0.6); opacity: 1; } 80%, to { transform: scale(2); opacity: 0; } }
+i.ring { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff; }
+.live { margin-top: 12px; font-size: 14px; color: var(--chart-muted); }
+.live button { background: none; border: 0; padding: 0; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.live button:hover { color: var(--signal); }
+
 /* When an answer names hubs, the others step back */
 .has-mentions .hub:not(.mentioned):not(.selected):not(:hover) { opacity: 0.45; }
 .hub { transition: opacity 0.3s; }
@@ -126,6 +138,8 @@ h1 {
   left: 0;
   bottom: 0;
   width: 264px;
+  max-height: 100%;
+  overflow-y: auto;
   background: var(--panel);
   border-radius: 6px;
   padding: 16px;
@@ -133,6 +147,10 @@ h1 {
 .hub-card.at-right { left: auto; right: 0; }
 .hub-card h2 { font-size: 19px; line-height: 1.2; }
 .hub-card .sub { color: var(--chart-muted); font-size: 14px; margin-bottom: 12px; }
+.hub-card .alerts { border-block: 1px solid var(--line); padding: 10px 0; margin-bottom: 10px; font-size: 14px; line-height: 1.35; }
+.hub-card .alerts p + p { margin-top: 6px; }
+.hub-card .alerts span { display: block; color: var(--chart-muted); font-size: 13px; }
+.hub-card .alerts button { background: none; border: 0; padding: 6px 0 0; color: var(--signal); text-decoration: underline; text-underline-offset: 3px; }
 .hub-card .row { display: grid; grid-template-columns: 1fr 72px 24px; align-items: center; gap: 8px; font-size: 14px; }
 .hub-card .num { text-align: right; font-variant-numeric: tabular-nums; }
 .hub-card .close { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; background: none; border: 0; font-size: 20px; line-height: 1; }
@@ -150,6 +168,22 @@ h1 {
 .hazards button { background: none; border: 0; padding: 6px 0; color: var(--chart-muted); border-bottom: 2px solid transparent; white-space: nowrap; }
 .hazards button:hover { color: #fff; }
 .hazards button[aria-pressed="true"] { color: #fff; font-weight: 600; border-color: var(--signal); }
+.whatif-toggle { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 5px 12px; font-size: 14px; margin-top: 12px; }
+.whatif-toggle:hover { border-color: #fff; }
+.whatif-toggle.custom { border-color: var(--signal); color: var(--signal); }
+.whatif { background: var(--panel); border-radius: 6px; padding: 14px 16px; margin-top: 12px; }
+.whatif-head { display: flex; align-items: center; gap: 12px; }
+.whatif-head h2 { font-size: 16px; line-height: 1.25; flex: 1; }
+.whatif-head button { background: none; border: 0; font-size: 14px; padding: 4px; color: var(--signal); }
+.whatif-head button:disabled { opacity: 0.45; cursor: default; color: var(--chart-muted); }
+.whatif-head .close { font-size: 20px; line-height: 1; color: #fff; }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px 18px; margin-top: 10px; }
+.slider { display: grid; grid-template-columns: 1fr auto; font-size: 13.5px; font-stretch: 92%; white-space: nowrap; }
+.slider output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.slider input { grid-column: 1 / -1; width: 100%; margin: 6px 0; accent-color: var(--signal); cursor: pointer; }
+.whatif-top { list-style: none; display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 8px 0 0; padding: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.whatif .hint { color: var(--chart-muted); margin-top: 6px; font-size: 13px; }
+.moved { color: var(--signal); font-size: 12px; white-space: nowrap; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: 13px; color: var(--chart-muted); }
 .key { display: inline-flex; align-items: center; gap: 6px; }
 i.dot { width: 9px; height: 9px; border-radius: 50%; }
@@ -165,6 +199,19 @@ i.dot { width: 9px; height: 9px; border-radius: 50%; }
   flex-direction: column;
   z-index: 2;
 }
+/* On wide screens the chart moves aside, so the map and sliders stay visible beside it */
+@media (min-width: 1200px) {
+  .chart:has(.ranking-panel:not([hidden])) {
+    padding-right: 384px;
+    /* the map is small now, so name only the hubs that matter */
+    & .hub:not(.top):not(.selected):not(.mentioned) .hub-label { display: none; }
+  }
+  /* With the sliders open too, give the space to the map: the ranking already shows the top five */
+  .chart:has(.ranking-panel:not([hidden])):has(.whatif:not([hidden])) {
+    & h1 { font-size: 26px; max-width: none; }
+    & .whatif-top, & .legend { display: none; }
+  }
+}
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .panel-head h2 { font-size: 19px; flex: 1; }
 .panel-head .close { background: none; border: 0; font-size: 22px; line-height: 1; padding: 6px; }
@@ -174,7 +221,7 @@ i.dot { width: 9px; height: 9px; border-radius: 50%; }
 .ranking-list button {
   width: 100%;
   display: grid;
-  grid-template-columns: 20px 104px 1fr 34px;
+  grid-template-columns: 20px 124px 1fr 34px;
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
@@ -277,9 +324,18 @@ details ul { margin: 4px 0 10px; padding-left: 20px; }
   .hub:not(.top):not(.selected):not(.mentioned) .hub-label { display: none; }
   .hazards { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
   .legend { display: none; }
-  .hub-card { position: static; width: auto; }
-  .map-wrap:has(.hub-card:not([hidden])) { aspect-ratio: auto; max-height: none; }
-  .map-wrap:has(.hub-card:not([hidden])) #map { height: 26dvh; }
+  .live { margin-top: 4px; font-size: 13px; }
+  .hazards { margin-bottom: 0; }
+  .whatif-toggle { margin-top: 8px; }
+  /* The sliders and the map share the screen; the chat returns when they close */
+  .layout:not(.chatting):has(.whatif:not([hidden])) .chat,
+  .layout.map-open:has(.whatif:not([hidden])) .chat { display: none; }
+  .chart:has(.whatif:not([hidden])) .chart-head { display: none; }
+  .sliders { grid-template-columns: 1fr; gap: 2px; }
+  .slider { font-size: 15px; }
+  .slider input { height: 28px; margin: 0; }
+  /* The hub card slides over the chat like a sheet, so the map stays in view */
+  .hub-card, .hub-card.at-right { position: fixed; inset: auto 0 0 0; width: auto; max-height: 56dvh; border-radius: 10px 10px 0 0; z-index: 4; }
   .ranking-panel { position: fixed; width: 100%; z-index: 5; }
   .chat { flex: 1; }
   .toolbar { padding: 8px 16px 4px; gap: 0; flex-wrap: nowrap; }

@@ -148,6 +148,7 @@ async function ask(question) {
   if (!question || busy) return;
   busy = true;
   HubMap.select(null);  // close the hub card; the answer highlights its own hubs
+  if (isNarrow() && !$("whatif").hidden) setWhatIfOpen(false);  // on phones it covers the chat
   sendBtn.disabled = true;
   inputEl.value = "";
   autoGrow();
@@ -224,34 +225,64 @@ function scoreBar(r) {
   return el("span", { class: "track" }, el("i", { class: `tier-${r.tier}`, style: `width:${r.score}%` }));
 }
 
+// Rows for the overall ranking under the what-if weights, in the same shape as /rankings plus
+// `moved`: how many places the hub climbed compared with the standard weights.
+function whatIfRows(region) {
+  const place = (list, key) => new Map(
+    [...list].sort((a, b) => key(b) - key(a) || a.hub.id.localeCompare(b.hub.id)).map((e, i) => [e, i + 1]));
+  const pool = HubMap.entries.filter((e) => !region || e.hub.region === region);
+  const before = place(pool, (e) => e.standard.score);
+  return [...place(pool, (e) => e.scores.composite.score)].map(([e, rank]) => ({
+    ...e.scores.composite, rank, name: e.hub.name, moved: before.get(e) - rank,
+  }));
+}
+
+function movedMark(n) {
+  if (!n) return null;
+  return el("span", { class: "moved", "aria-label": `${n > 0 ? "up" : "down"} ${Math.abs(n)}` },
+    `${n > 0 ? "▲" : "▼"}${Math.abs(n)}`);
+}
+
+function renderRanking(rows) {
+  $("ranking-list").replaceChildren(...rows.map((r) => el("li", {},
+    el("button", {
+      type: "button",
+      title: `${r.tier}. Main driver: ${r.top_driver}`,
+      onclick: () => { if (isNarrow()) setRankingOpen(false); ask(hubQuestion(r.name)); },
+    },
+      el("span", { class: "no" }, r.rank), el("span", {}, r.name, " ", movedMark(r.moved)), scoreBar(r),
+      el("span", { class: "num" }, r.score.toFixed(1))),
+  )));
+}
+
 async function loadRanking() {
+  const region = $("rank-region").value;
+  if (hazard === "composite" && WhatIf.isCustom()) { renderRanking(whatIfRows(region)); return; }
   const wanted = hazard;
   const params = new URLSearchParams({ hazard });
-  if ($("rank-region").value) params.set("region", $("rank-region").value);
-  const list = $("ranking-list");
+  if (region) params.set("region", region);
   try {
     const res = await fetch(`/rankings?${params}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
-    if (wanted !== hazard) return;  // the hazard changed while this was loading
-    list.replaceChildren(...rows.map((r) => el("li", {},
-      el("button", {
-        type: "button",
-        title: `${r.tier}. Main driver: ${r.top_driver}`,
-        onclick: () => { if (isNarrow()) setRankingOpen(false); ask(hubQuestion(r.name)); },
-      },
-        el("span", { class: "no" }, r.rank), el("span", {}, r.name), scoreBar(r),
-        el("span", { class: "num" }, r.score.toFixed(1))),
-    )));
+    // Drop the reply if the hazard, region or weights changed while it was loading.
+    if (wanted !== hazard || region !== $("rank-region").value) return;
+    if (hazard === "composite" && WhatIf.isCustom()) return;
+    renderRanking(rows);
   } catch (err) {
-    list.replaceChildren(el("li", {}, `Couldn't load the ranking: ${err.message}`));
+    $("ranking-list").replaceChildren(el("li", {}, `Couldn't load the ranking: ${err.message}`));
   }
+}
+
+function updateTitle() {
+  const custom = hazard === "composite" && WhatIf.isCustom();
+  $("ranking-title").textContent = custom ? "Your weights" : `${HAZARD_LABELS[hazard]} risk`;
 }
 
 function setHazard(next) {
   hazard = next;
   for (const b of $("hazards").children) b.setAttribute("aria-pressed", String(b.dataset.hazard === next));
-  $("ranking-title").textContent = `${HAZARD_LABELS[next]} risk`;
+  updateTitle();
   $("legend-note").textContent = next === "composite"
     ? "Spokes, clockwise from top: winter, wind, flood, storms, heat"
     : `Bright spoke: ${HAZARD_LABELS[next].toLowerCase()} score`;
@@ -276,13 +307,100 @@ HubMap.onSelect = (entry) => {
   card.replaceChildren(
     el("button", { class: "close", type: "button", "aria-label": "Close", onclick: () => HubMap.select(null) }, "×"),
     el("h2", {}, entry.hub.name),
-    el("p", { class: "sub" }, `${total.tier} overall, ${total.score.toFixed(1)} of 100`),
+    el("p", { class: "sub" }, WhatIf.isCustom()
+      ? `${total.tier} with your weights, ${total.score.toFixed(1)} (standard ${entry.standard.score.toFixed(1)})`
+      : `${total.tier} overall, ${total.score.toFixed(1)} of 100`),
+    entry.alerts.length ? alertList(entry) : null,
     ...HubMap.HAZARDS.map(([key, label]) => el("div", { class: "row" },
       el("span", {}, label), scoreBar(entry.scores[key]), el("span", { class: "num" }, entry.scores[key].score.toFixed(0)))),
     el("button", { class: "btn-signal", type: "button",
       onclick: () => ask(hubQuestion(entry.hub.name)) }, `Ask about ${entry.hub.name}`),
   );
 };
+
+// ------------------------------------------------------------------ live NOAA alerts
+// NOAA times carry the hub's own UTC offset, so reading the clock part of the text as it is
+// gives the hub's local time, wherever the user is.
+function hubTime(iso) {
+  const d = new Date(`${iso.slice(0, 19)}Z`);
+  return isNaN(d) ? "" : d.toLocaleString("en-US",
+    { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function alertList(entry) {
+  const shown = entry.alerts.slice(0, 3), more = entry.alerts.length - shown.length;
+  return el("div", { class: "alerts" },
+    ...shown.map((a) => el("p", {},
+      el("strong", {}, a.event),
+      a.ends ? el("span", {}, `Until ${hubTime(a.ends)}, hub time`) : null)),
+    more > 0 ? el("p", {}, `and ${more} more`) : null,
+    el("button", { type: "button",
+      onclick: () => ask(`What weather alerts are active at the ${entry.hub.name} hub right now, and what do they mean for operations?`),
+    }, "Ask about the alerts"));
+}
+
+async function loadAlerts() {
+  const line = $("live-alerts");
+  try {
+    const res = await fetch("/live-alerts");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { alerts, unavailable, checked_at } = await res.json();
+    HubMap.setAlerts(alerts);
+    const hit = HubMap.entries.filter((e) => e.alerts.length);
+    const time = new Date(checked_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const nodes = [];
+    if (hit.length) {
+      nodes.push("NOAA alerts now: ");
+      hit.forEach((e, i) => nodes.push(i ? ", " : "",
+        el("button", { type: "button", onclick: () => HubMap.select(e.hub.id) }, e.hub.name)));
+      nodes.push(". ");
+    } else if (!unavailable.length) {
+      nodes.push("No NOAA alerts at any hub. ");
+    }
+    // Never let "couldn't check" look like "all clear".
+    if (unavailable.length) nodes.push(`Couldn't check ${unavailable.length} of ${HubMap.entries.length} hubs. `);
+    nodes.push(`Checked ${time}.`);
+    line.replaceChildren(...nodes);
+  } catch (_) {
+    HubMap.setAlerts({});  // don't keep showing alerts we can no longer confirm
+    line.textContent = "Live NOAA alerts aren't available right now.";
+  }
+  line.hidden = false;
+}
+
+// ------------------------------------------------------------------ what-if weights
+WhatIf.onChange = () => {
+  const custom = WhatIf.isCustom();
+  for (const e of HubMap.entries) {
+    if (!custom) { e.scores.composite = e.standard; continue; }
+    const scores = Object.fromEntries(HubMap.HAZARDS.map(([k]) => [k, e.scores[k].score]));
+    const { score, tier, driver } = WhatIf.score(scores);
+    e.scores.composite = { score, tier, top_driver: HAZARD_LABELS[driver] };
+  }
+  $("whatif-reset").disabled = !custom;
+  $("whatif-toggle").classList.toggle("custom", custom);
+  $("whatif-toggle").textContent = custom ? "Your weights are on" : "Adjust weights";
+  $("whatif-top").replaceChildren(...whatIfRows("").slice(0, 5).map((r) =>
+    el("li", {}, `${r.rank}. ${r.name} ${r.score.toFixed(1)} `, movedMark(r.moved))));
+  if (hazard !== "composite") { setHazard("composite"); return; }  // the weights only affect Overall
+  HubMap.refresh();
+  updateTitle();
+  loadRanking();
+};
+
+function setWhatIfOpen(open) {
+  $("whatif").hidden = !open;
+  $("whatif-toggle").hidden = open;
+  $("whatif-toggle").setAttribute("aria-expanded", String(open));
+  if (open) {
+    HubMap.select(null);  // the hub card would sit on top of the map we want to watch
+    if (hazard !== "composite") setHazard("composite");
+    $("sliders").querySelector("input").focus();
+  }
+}
+$("whatif-toggle").addEventListener("click", () => setWhatIfOpen(true));
+$("whatif-close").addEventListener("click", () => { setWhatIfOpen(false); $("whatif-toggle").focus(); });
+$("whatif-reset").addEventListener("click", () => WhatIf.reset());
 
 // The ranking is hidden by default; this button opens and closes it.
 const isNarrow = () => window.matchMedia("(max-width: 900px)").matches;
@@ -369,7 +487,15 @@ async function restoreHistory() {
 // ------------------------------------------------------------------ start
 async function start() {
   // The map first, so a restored conversation can highlight its hubs. The chat works without it.
-  try { await HubMap.load(); } catch (err) { $("legend-note").textContent = `Couldn't load the map: ${err.message}`; }
+  try {
+    await HubMap.load();
+    loadAlerts();
+    // Refresh while the page is being looked at. The server asks NOAA at most every 5 minutes.
+    setInterval(() => { if (!document.hidden) loadAlerts(); }, 5 * 60 * 1000);
+    WhatIf.load($("sliders"), HubMap.HAZARDS)
+      .then(() => { $("whatif-toggle").hidden = false; })
+      .catch(() => {});  // the button stays hidden if the weights can't be loaded
+  } catch (err) { $("legend-note").textContent = `Couldn't load the map: ${err.message}`; }
   restoreHistory();
 }
 setHazard("composite");

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.agent.agent import AgentError, AgentResponse
 from app.api.main import app, get_agent
 from app.config import get_settings
+from app.data_sources import nws
 from tests.test_agent import make_answer
 
 pytestmark = pytest.mark.skipif(
@@ -120,3 +121,20 @@ def test_chat_history_rebuilds_turns(client):
     assert turns[0]["tools"] == ["weather_stat"]
     assert client.get("/chat/no-such-session").json() == []
     db.delete_session(conn, "hist-test")
+
+
+def test_live_alerts(client, monkeypatch):
+    monkeypatch.setattr(nws, "alerts_by_hub", lambda hubs: {"alerts": {}, "n": len(hubs)})
+    assert client.get("/live-alerts").json() == {"alerts": {}, "n": 21}
+
+
+def test_what_if_rule_matches_the_engine(client):
+    """The UI's sliders recompute the overall score from /rankings and /methodology
+    (web/whatif.js). With the standard weights that has to give the engine's own scores."""
+    weights = {k: h["weight"] for k, h in client.get("/methodology").json()["hazards"].items()}
+    mine = {}
+    for hazard, w in weights.items():
+        for r in client.get("/rankings", params={"hazard": hazard}).json():
+            mine[r["hub_id"]] = mine.get(r["hub_id"], 0) + r["score"] * w
+    for r in client.get("/rankings").json():
+        assert mine[r["hub_id"]] == pytest.approx(r["score"], abs=0.051)

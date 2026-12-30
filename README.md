@@ -53,6 +53,8 @@ uv run uvicorn app.api.main:app --reload
 - **Chat** with follow-up memory. Each answer shows its ranking table or key figures, a
   confidence badge, and expandable reasoning, assumptions and data sources.
 - **Hub risk map** from the deterministic model (no AI). Each hub is a dot coloured by risk tier, with five spokes showing its hazard scores. Hubs named in an answer light up.
+- **Live NOAA alerts**: hubs under an active weather alert pulse on the map, and the hub card shows the details. Refreshed every 5 minutes. Not part of the score.
+- **What-if weights**: "Adjust weights" changes how much each hazard counts, and the map and ranking update at once. Runs in the browser; the agent keeps using the standard weights.
 - **Hub ranking panel**, filterable by hazard and region.
   Hidden by default; open it with "Show hub ranking". Click a hub to ask why it scores that way.
 - **Voice (bonus)**: 🎤 for speech-to-text and "Read aloud" for spoken answers, both through
@@ -75,6 +77,7 @@ uv run uvicorn app.api.main:app --reload
 | `GET` | `/hubs?region=` | Hub list | No |
 | `GET` | `/hubs/{hub}/risk` | Full score breakdown for one hub | No |
 | `GET` | `/rankings?hazard=&region=&limit=` | Ranking by composite or one hazard | No |
+| `GET` | `/live-alerts` | Active NOAA weather alerts for every hub | No |
 | `GET` | `/methodology` | Weights, scales, limitations | No |
 | `GET` | `/health` | Data loaded? API key configured? | No |
 | `POST` | `/alerts/check?notify=true` | Re-score now, compare with the last snapshot, send alerts | No |

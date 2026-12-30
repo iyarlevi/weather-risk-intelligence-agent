@@ -58,6 +58,7 @@ const HubMap = (() => {
     g.style.setProperty("--delay", `${Math.round(x * 0.6)}ms`);
     entry.node = g;
     make("circle", { class: "hit", r: 16 }, g);     // larger, invisible touch target
+    make("circle", { class: "alert-ring", r: 11 }, g);  // shown while a NOAA alert is active
     make("circle", { class: "halo", r: 11 }, g);    // shown when selected or mentioned
     entry.spokes = HAZARDS.map(([key], i) => {
       const s = make("line", { class: "spoke", "data-hazard": key, x1: 0, y1: 0, x2: 0, y2: -26 }, g);
@@ -100,7 +101,10 @@ const HubMap = (() => {
       e.node.classList.toggle("top", top.has(e));
       const showScore = top.has(e) || e.hub.id === selected || e.node.classList.contains("mentioned");
       e.label.textContent = showScore ? `${e.hub.name} ${score.toFixed(0)}` : e.hub.name;
-      e.node.setAttribute("aria-label", `${e.hub.name}: ${score.toFixed(1)} of 100, ${tier}`);
+      const alerts = e.alerts.length ? `. Active alert: ${e.alerts.map((a) => a.event).join(", ")}` : "";
+      e.node.setAttribute("aria-label", `${e.hub.name}: ${score.toFixed(1)} of 100, ${tier}${alerts}`);
+      e.node.classList.toggle("alert", e.alerts.length > 0);
+      e.node.classList.toggle("alert-severe", e.alerts.some((a) => ["Severe", "Extreme"].includes(a.severity)));
       e.node.setAttribute("aria-pressed", String(e.hub.id === selected));
       e.node.classList.toggle("selected", e.hub.id === selected);
     }
@@ -136,8 +140,10 @@ const HubMap = (() => {
     ]);
     document.getElementById("map-land").setAttribute("d", shape.land);
     document.getElementById("map-borders").setAttribute("d", shape.borders);
-    for (const hub of hubList) hubs.set(hub.id, { hub, scores: {} });
+    for (const hub of hubList) hubs.set(hub.id, { hub, scores: {}, alerts: [] });
     keys.forEach((k, i) => rankings[i].forEach((r) => { hubs.get(r.hub_id).scores[k] = r; }));
+    // Kept apart, because the what-if sliders replace scores.composite.
+    for (const e of hubs.values()) e.standard = e.scores.composite;
     hubs.forEach(drawHub);
     resize();
     update();
@@ -151,6 +157,13 @@ const HubMap = (() => {
     load,
     select,
     setHazard(h) { hazard = h; update(); },
+    get entries() { return [...hubs.values()]; },
+    refresh: update,
+    // alerts: { hub_id: [alert, ...] }, only for hubs that have any
+    setAlerts(alerts) {
+      for (const e of hubs.values()) e.alerts = alerts[e.hub.id] || [];
+      update();
+    },
     // Light up the hubs an answer talks about.
     mention(ids) {
       for (const e of hubs.values()) e.node.classList.toggle("mentioned", ids.includes(e.hub.id));

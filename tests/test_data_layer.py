@@ -137,3 +137,24 @@ def test_app_database_starts_from_seed(tmp_path, monkeypatch):
     conn = db.connect()
     assert conn.execute("SELECT COUNT(*) FROM weather_daily").fetchone()[0] > 30_000
     assert db.latest_snapshot(conn) is not None  # the baseline for alerts ships with it
+
+
+def test_alerts_by_hub_separates_failures_from_no_alerts(monkeypatch):
+    """A hub NOAA couldn't answer for must not look like a hub without alerts."""
+    hubs = load_hubs()[:3]
+    calls = []
+
+    def fake(lat, lon, **_):
+        calls.append(lat)
+        if lat == hubs[0].lat:
+            return [{"event": "Winter Storm Warning", "severity": "Severe"}]
+        if lat == hubs[1].lat:
+            raise nws.SourceError("down")
+        return []
+
+    monkeypatch.setattr(nws, "active_alerts", fake)
+    monkeypatch.setattr(nws, "_map_cache", None)
+    out = nws.alerts_by_hub(hubs)
+    assert list(out["alerts"]) == [hubs[0].id]
+    assert out["unavailable"] == [hubs[1].id]
+    assert nws.alerts_by_hub(hubs) is out and len(calls) == 3  # second call uses the cache

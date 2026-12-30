@@ -21,6 +21,7 @@
       <header class="chart-head">
         <p class="brand">Weather Risk Intelligence</p>
         <h1>Which hubs will weather hit hardest?</h1>
+        <p class="live" id="live-alerts" hidden></p>
       </header>
 
       <div class="map-wrap" id="map-wrap">
@@ -42,11 +43,24 @@
           <button type="button" data-hazard="severe_storm" aria-pressed="false">Tornado &amp; hail</button>
           <button type="button" data-hazard="heat" aria-pressed="false">Heat</button>
         </div>
+        <button id="whatif-toggle" class="whatif-toggle" type="button" aria-controls="whatif" aria-expanded="false" hidden>Adjust weights</button>
+        <!-- What-if sliders: how much each hazard counts in the overall score -->
+        <section class="whatif" id="whatif" aria-labelledby="whatif-title" hidden>
+          <div class="whatif-head">
+            <h2 id="whatif-title">How much should each hazard count?</h2>
+            <button id="whatif-reset" type="button" disabled>Reset to standard</button>
+            <button id="whatif-close" class="close" type="button" aria-label="Close weights">×</button>
+          </div>
+          <div class="sliders" id="sliders"></div>
+          <ol class="whatif-top" id="whatif-top" aria-label="Top five hubs with these weights"></ol>
+          <p class="hint">Only changes what you see here. The AI answers with the standard weights.</p>
+        </section>
         <div class="legend">
           <span class="key"><i class="dot tier-Low"></i>Low</span>
           <span class="key"><i class="dot tier-Moderate"></i>Moderate, 20+</span>
           <span class="key"><i class="dot tier-Elevated"></i>Elevated, 40+</span>
           <span class="key"><i class="dot tier-High"></i>High, 60+</span>
+          <span class="key"><i class="ring"></i>NOAA alert now</span>
           <span class="key legend-note" id="legend-note"></span>
         </div>
       </footer>
@@ -102,6 +116,7 @@
   </main>
 
   <script src="/static/map.js"></script>
+  <script src="/static/whatif.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@ Endpoints:
   GET    /hubs                  hub list (optional ?region=)
   GET    /hubs/{hub}/risk       full deterministic score breakdown for one hub
   GET    /rankings              ranking by composite or one hazard (?hazard=&region=&limit=)
+  GET    /live-alerts           active NOAA weather alerts for every hub
   GET    /methodology           weights, scales, limitations
   GET    /health                data loaded? API key configured?
   POST   /alerts/check          re-score now, diff with the last snapshot, notify on changes
@@ -47,6 +48,7 @@ from app.agent.schemas import RankBy, Region
 from app.alerts.monitor import CheckResult, run_check
 from app.alerts.scheduler import start_scheduler
 from app.config import ROOT, get_hub, get_settings, load_hubs
+from app.data_sources import nws
 from app.data_sources.ingest import history_window
 from app.scoring.engine import config_fingerprint, rank
 from app.scoring.models import HubRisk, RankingEntry
@@ -179,6 +181,15 @@ def rankings(
         region=region,
         limit=limit,
     )
+
+
+@app.get("/live-alerts", tags=["data"])
+def live_alerts() -> dict:
+    """Active NOAA alerts per hub, for the map. Live context only: never part of the score.
+
+    Not to be confused with /alerts, which lists changes in our own risk scores.
+    """
+    return nws.alerts_by_hub(load_hubs())
 
 
 @app.get("/methodology", tags=["data"])

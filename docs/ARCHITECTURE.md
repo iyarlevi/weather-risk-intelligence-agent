@@ -84,7 +84,7 @@ flowchart LR
 | Scoring engine | `app/scoring/` | Pure functions: weather metrics, then hazard scores, then a composite score, tier and rank. Weights and scales are in `config/scoring.yaml`. |
 | Agent | `app/agent/` | The Claude tool loop, tool registry, output schema, system prompt and grounding check. |
 | API | `app/api/main.py` | FastAPI endpoints, dependency injection (DB connection, agent) and static UI hosting. |
-| Chat UI | `web/` | Plain HTML/CSS/JS with no build step. Hub risk map, ranking panel, follow-up chips, voice input and read-aloud. |
+| Chat UI | `web/` | Plain HTML/CSS/JS with no build step. Hub risk map with live alerts, what-if weights, ranking panel, follow-up chips, voice input and read-aloud. |
 | Alerts | `app/alerts/` | Re-scores all hubs, compares the result with the last snapshot, and posts the changes to a webhook. Runs daily or on demand. |
 | Evaluation | `evals/` | 17 cases graded by code, with expected values taken from the engine at run time. |
 
@@ -138,7 +138,7 @@ config/
   hubs.yaml           21 hubs: id, region, coordinates, county FIPS
   scoring.yaml        Metrics, hazard weights, scales, tiers
 data/seed/            Committed starting database (copied to data/wria.db on first start)
-web/                  index.html, app.js, map.js, styles.css, us-map.json (state outlines)
+web/                  index.html, app.js, map.js, whatif.js, styles.css, us-map.json (state outlines)
 evals/                cases.yaml, grader.py, run.py, baseline.md
 tests/                Unit + API + eval-harness tests (offline, no API key needed)
 docs/                 PLAN.md, ARCHITECTURE.md, ai-session/
