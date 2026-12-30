@@ -17,7 +17,11 @@
   <main class="layout" id="layout">
 
     <!-- The chart: every hub on the map, drawn from the scoring API (no LLM involved) -->
-    <section class="chart" aria-label="Hub risk map">
+    <section class="chart" aria-label="Hub risk globe">
+      <!-- The globe fills the whole side, behind the title and controls -->
+      <canvas id="globe" aria-hidden="true"></canvas>
+      <svg id="map" role="group" aria-label="Globe with distribution hubs. Arrow keys turn it, plus and minus zoom."><g id="map-hubs"></g></svg>
+
       <header class="chart-head">
         <p class="brand">Weather Risk Intelligence</p>
         <h1>Which hubs will weather hit hardest?</h1>
@@ -25,11 +29,12 @@
       </header>
 
       <div class="map-wrap" id="map-wrap">
-        <svg id="map" viewBox="0 0 975 610" role="group" aria-label="US map of distribution hubs">
-          <path id="map-land" class="land" />
-          <path id="map-borders" class="borders" />
-          <g id="map-hubs"></g>
-        </svg>
+        <div class="globe-tools" role="group" aria-label="Globe view">
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+          <button id="view-hubs" type="button">Hubs</button>
+          <button id="view-world" type="button">World</button>
+        </div>
         <!-- Filled when a hub is selected -->
         <div id="hub-card" class="hub-card" hidden></div>
       </div>
@@ -115,6 +120,8 @@
     </section>
   </main>
 
+  <script src="/static/vendor/d3-array.min.js"></script>
+  <script src="/static/vendor/d3-geo.min.js"></script>
   <script src="/static/map.js"></script>
   <script src="/static/whatif.js"></script>
   <script src="/static/app.js"></script>

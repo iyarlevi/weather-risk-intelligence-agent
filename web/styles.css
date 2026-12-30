@@ -3,8 +3,12 @@
 :root {
   color-scheme: light dark;
   /* chart side: the same family of blues in both themes */
-  --sea: #17358f;
-  --land: #2549b3;
+  --sea: #102873;               /* the space around the globe */
+  --ocean: #1b3d9a;
+  --ocean-edge: #14307f;
+  --land: #2d52ba;
+  --grid: rgba(255, 255, 255, 0.07);
+  --glow: rgba(140, 175, 255, 0.45);
   --line: rgba(255, 255, 255, 0.24);
   --chart-text: #ffffff;
   --chart-muted: #c6d3fa;
@@ -32,8 +36,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --sea: #10266c;
-    --land: #1b3890;
+    --sea: #0a1a4c;
+    --ocean: #17337f;
+    --ocean-edge: #0c1d55;
+    --land: #2a4aa8;
+    --glow: rgba(110, 150, 255, 0.3);
     --panel: #0b1b50;
     --bg: #0a1024;
     --raised: #151e3d;
@@ -65,6 +72,7 @@ button, select, .toggle { cursor: pointer; }
   position: relative;
   background: var(--sea);
   color: var(--chart-text);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -82,9 +90,16 @@ h1 {
   text-wrap: balance;
 }
 .map-wrap { position: relative; flex: 1; min-height: 0; margin: 8px 0; display: grid; }
-#map { width: 100%; height: 100%; min-height: 0; overflow: visible; }
-.land { fill: var(--land); }
-.borders { fill: none; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+#globe, #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+#map { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#map.dragging, #map.dragging .hub { cursor: grabbing; }
+/* Title and controls float above the globe; dragging works through their empty parts */
+.chart-head, .map-wrap, .chart-foot { z-index: 1; pointer-events: none; }
+.chart-head, .chart-foot { position: relative; }
+.chart button, .chart select, .hub-card, .whatif { pointer-events: auto; }
+.globe-tools { position: absolute; top: 0; right: 0; display: flex; gap: 4px; }
+.globe-tools button { min-width: 36px; height: 36px; padding: 0 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+.globe-tools button:hover { border-color: #fff; }
 
 /* hub symbols (sizes are in CSS pixels; map.js cancels the map's own scaling) */
 .hub { cursor: pointer; outline: none; }
@@ -105,6 +120,10 @@ h1 {
 .dot.tier-Moderate { fill: var(--moderate); background: var(--moderate); }
 .dot.tier-Elevated { fill: var(--elevated); background: var(--elevated); }
 .dot.tier-High { fill: var(--high); background: var(--high); }
+.far .spoke { display: none; }
+/* visibility, not display: map.js still has to measure the width of hidden names */
+.hub-label.crowded { visibility: hidden; }
+.hub:hover .hub-label, .hub:focus-visible .hub-label { visibility: visible; }
 .hub-label {
   font-size: 12.5px;
   font-stretch: 88%;
@@ -203,8 +222,6 @@ i.dot { width: 9px; height: 9px; border-radius: 50%; }
 @media (min-width: 1200px) {
   .chart:has(.ranking-panel:not([hidden])) {
     padding-right: 384px;
-    /* the map is small now, so name only the hubs that matter */
-    & .hub:not(.top):not(.selected):not(.mentioned) .hub-label { display: none; }
   }
   /* With the sliders open too, give the space to the map: the ranking already shows the top five */
   .chart:has(.ranking-panel:not([hidden])):has(.whatif:not([hidden])) {
@@ -320,8 +337,6 @@ details ul { margin: 4px 0 10px; padding-left: 20px; }
   h1 { font-size: 25px; max-width: none; margin-top: 2px; }
   .brand { font-size: 14px; }
   .map-wrap { flex: none; aspect-ratio: 975 / 610; max-height: 38dvh; }
-  /* Only the hubs that matter are named, so labels stay readable on a small map */
-  .hub:not(.top):not(.selected):not(.mentioned) .hub-label { display: none; }
   .hazards { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
   .legend { display: none; }
   .live { margin-top: 4px; font-size: 13px; }

@@ -302,7 +302,7 @@ HubMap.onSelect = (entry) => {
   const card = $("hub-card");
   card.hidden = !entry;
   if (!entry) return;
-  card.classList.toggle("at-right", entry.hub.lon < -100);  // don't cover the western hubs
+  card.classList.toggle("at-right", HubMap.isLeft(entry));  // don't cover the hub itself
   const total = entry.scores.composite;
   card.replaceChildren(
     el("button", { class: "close", type: "button", "aria-label": "Close", onclick: () => HubMap.select(null) }, "×"),

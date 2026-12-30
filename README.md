@@ -52,7 +52,7 @@ uv run uvicorn app.api.main:app --reload
 
 - **Chat** with follow-up memory. Each answer shows its ranking table or key figures, a
   confidence badge, and expandable reasoning, assumptions and data sources.
-- **Hub risk map** from the deterministic model (no AI). Each hub is a dot coloured by risk tier, with five spokes showing its hazard scores. Hubs named in an answer light up.
+- **Hub risk globe** from the deterministic model (no AI). Each hub is a dot coloured by risk tier, with five spokes showing its hazard scores. Hubs named in an answer light up. Drag to spin, scroll or pinch to zoom. Any hub in `config/hubs.yaml` is placed, but scores need FEMA data, which only covers the US.
 - **Live NOAA alerts**: hubs under an active weather alert pulse on the map, and the hub card shows the details. Refreshed every 5 minutes. Not part of the score.
 - **What-if weights**: "Adjust weights" changes how much each hazard counts, and the map and ranking update at once. Runs in the browser; the agent keeps using the standard weights.
 - **Hub ranking panel**, filterable by hazard and region.
