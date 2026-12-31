@@ -56,6 +56,18 @@ function renderMarkdown(text) {
 }
 
 function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+// Put a new answer's question at the top, so reading starts at the answer's first line.
+// A very long question would push the answer off screen, so then the answer itself goes on top.
+function scrollToAnswer(card) {
+  const question = card.previousElementSibling;
+  const target = question && question.offsetHeight < messagesEl.clientHeight / 2 ? question : card;
+  const gap = parseFloat(getComputedStyle(messagesEl).paddingTop);  // keeps it clear of the fade at the top
+  messagesEl.scrollTop += target.getBoundingClientRect().top - messagesEl.getBoundingClientRect().top - gap;
+}
+// "1 alert", not "1 alerts"
+function unitFor(value, unit) {
+  return value === 1 ? unit.replace(/^(alert|day|event|hub|point)s\b/, "$1") : unit;
+}
 // A question as a full-width row you can click (examples and follow-ups).
 function questionRow(q) {
   return el("li", {}, el("button", { class: "question", type: "button", onclick: () => ask(q) }, q));
@@ -95,7 +107,7 @@ function renderAgent(resp, { restored = false } = {}) {
     card.append(el("div", { class: "figures" }, a.key_figures.slice(0, 8).map((f) =>
       el("div", { class: "figure" },
         el("span", { class: "v" }, `${f.value}${f.unit === "%" ? "%" : ""}`),
-        f.unit !== "%" ? el("span", { class: "u" }, ` ${f.unit}`) : null,
+        f.unit !== "%" ? el("span", { class: "u" }, ` ${unitFor(f.value, f.unit)}`) : null,
         el("span", { class: "l" }, f.label))
     )));
   }
@@ -126,7 +138,7 @@ function renderAgent(resp, { restored = false } = {}) {
   }
 
   messagesEl.append(card);
-  scrollToBottom();
+  scrollToAnswer(card);
   HubMap.mention([...a.hubs, ...a.ranking.map((r) => r.hub_id)]);
   if (!restored) speak(a.answer);
 }

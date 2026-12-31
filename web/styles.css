@@ -338,6 +338,7 @@ i.dot { width: 8px; height: 8px; border-radius: 50%; }
 .figure .u { color: var(--muted); font-size: 14px; }
 .figure .l { display: block; font-size: 14px; color: var(--muted); line-height: 1.4; margin-top: 5px; }
 .figure:first-child { grid-column: 1 / -1; padding-bottom: 22px; border-bottom: 1px solid var(--rule); }
+.figure:only-child { padding-bottom: 0; border-bottom: 0; }  /* a lone figure needs no line: the section below brings its own */
 .figure:first-child .v { font-size: 64px; letter-spacing: -0.03em; line-height: 1; }
 .figure:first-child .l { font-size: 15px; margin-top: 10px; }
 
