@@ -26,6 +26,8 @@
   --high: #f4675a;
   /* conversation side: silver and ink */
   --bg: #f3f4f6;
+  --field: #ffffff;             /* the question box, the brightest surface on this side */
+  --field-line: #8790a6;
   --rule: #d3d7df;
   --text: #0c1428;
   --muted: #586078;
@@ -48,6 +50,8 @@
     --glow: rgba(130, 165, 235, 0.24);
     --panel: #0a1229;
     --bg: #0c0f17;
+    --field: #1a2030;
+    --field-line: #6b7590;
     --rule: #2a3040;
     --text: #eceff6;
     --muted: #9ba4b8;
@@ -368,10 +372,11 @@ details li::marker { color: var(--muted); }
 .thinking .secs { font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- composer */
-.composer { display: flex; gap: 8px; align-items: flex-end; margin: 0 48px 36px; padding: 10px 0 12px; border-top: 1px solid var(--text); max-width: 640px; }
+.composer { display: flex; gap: 8px; align-items: flex-end; margin: 0 48px 36px; padding: 9px 9px 9px 22px; max-width: 640px;
+  background: var(--field); border: 1px solid var(--field-line); border-radius: 32px; box-shadow: 0 10px 30px -14px rgba(12, 20, 40, 0.28); transition: border-color 0.2s, box-shadow 0.2s; }
 .composer textarea { flex: 1; min-width: 0; resize: none; max-height: 160px; padding: 9px 0; border: 0; background: none; outline: none; font-size: 18px; line-height: 1.4; }
 .composer textarea::placeholder { color: var(--muted); opacity: 1; white-space: nowrap; }
-.composer:focus-within { box-shadow: inset 0 1px 0 var(--text); }
+.composer:focus-within { border-color: var(--text); box-shadow: 0 0 0 1px var(--text), 0 10px 30px -14px rgba(12, 20, 40, 0.28); }
 .btn-primary { background: var(--accent); color: var(--accent-text); border: 0; border-radius: 999px; padding: 9px 24px; min-height: 44px; font-weight: 500; transition: opacity 0.2s; }
 .btn-primary:hover { opacity: 0.86; }
 .btn-primary:disabled { opacity: 0.4; cursor: wait; }
@@ -416,7 +421,7 @@ details li::marker { color: var(--muted); }
   .welcome { margin: 0; }
   .welcome h2 { font-size: 28px; }
   .welcome > p:not(.hint) { margin: 6px 0 12px; font-size: 15px; }
-  .composer { margin: 0 20px 14px; padding: 6px 0 0; }
+  .composer { margin: 0 16px 14px; padding: 6px 6px 6px 18px; }
   .composer textarea { font-size: 16px; }
   .btn-quiet { min-height: 40px; }
   /* During a conversation the chat takes the screen; "Show map" brings the map back */
