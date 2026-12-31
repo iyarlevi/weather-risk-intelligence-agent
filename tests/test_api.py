@@ -138,3 +138,13 @@ def test_what_if_rule_matches_the_engine(client):
             mine[r["hub_id"]] = mine.get(r["hub_id"], 0) + r["score"] * w
     for r in client.get("/rankings").json():
         assert mine[r["hub_id"]] == pytest.approx(r["score"], abs=0.051)
+
+
+def test_page_files_are_rechecked_after_a_deploy(client):
+    # Browsers must ask before reusing a stored copy, and get a cheap 304 if nothing changed.
+    for path in ("/", "/static/app.js", "/static/styles.css"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
+    first = client.get("/static/app.js")
+    again = client.get("/static/app.js", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304
+    assert again.headers["cache-control"] == "no-cache"

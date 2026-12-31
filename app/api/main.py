@@ -32,7 +32,7 @@ from typing import Annotated
 
 import anthropic
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -231,8 +231,18 @@ def alerts(conn: Conn, limit: Annotated[int, Query(ge=1, le=500)] = 50) -> list[
 
 # Serve the static chat UI from /web if it exists. The UI is just a client of the API above.
 if (WEB_DIR / "index.html").exists():
-    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+    # "no-cache" lets browsers keep a copy but makes them ask whether it changed before using
+    # it. Without it, returning visitors can keep seeing the old page after a deploy.
+    NO_CACHE = {"Cache-Control": "no-cache"}
+
+    class FreshStaticFiles(StaticFiles):
+        def file_response(self, *args, **kwargs) -> Response:
+            response = super().file_response(*args, **kwargs)
+            response.headers.update(NO_CACHE)
+            return response
+
+    app.mount("/static", FreshStaticFiles(directory=WEB_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
-        return FileResponse(Path(WEB_DIR) / "index.html")
+        return FileResponse(Path(WEB_DIR) / "index.html", headers=NO_CACHE)
