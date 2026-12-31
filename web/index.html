@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#17358f" />
+  <meta name="theme-color" content="#0a1330" />
   <title>Weather Risk Agent</title>
-  <!-- One variable family: its width axis gives wide headings and narrow chart labels.
-       If Google Fonts is blocked, the page falls back to the system font. -->
+  <!-- Tenor Sans for headings and figures, Hanken Grotesk for reading.
+       If Google Fonts is blocked, the page falls back to similar system fonts. -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..600&family=Tenor+Sans&display=swap" />
   <link rel="stylesheet" href="/static/styles.css" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317358f'/%3E%3Cpath d='M16 16V4M16 16l9-3M16 16l6 8M16 16l-7 10M16 16l-6-2' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23ffa14a'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a1330'/%3E%3Cpath d='M16 16V4M16 16l9-3M16 16l6 8M16 16l-7 10M16 16l-6-2' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23d8f0a0'/%3E%3C/svg%3E" />
 </head>
 <body>
   <main class="layout" id="layout">
@@ -52,7 +52,7 @@
         <!-- What-if sliders: how much each hazard counts in the overall score -->
         <section class="whatif" id="whatif" aria-labelledby="whatif-title" hidden>
           <div class="whatif-head">
-            <h2 id="whatif-title">How much should each hazard count?</h2>
+            <h2 id="whatif-title">Hazard weights</h2>
             <button id="whatif-reset" type="button" disabled>Reset to standard</button>
             <button id="whatif-close" class="close" type="button" aria-label="Close weights">×</button>
           </div>
@@ -111,7 +111,7 @@
 
       <form id="chat-form" class="composer">
         <textarea id="input" rows="1" maxlength="2000" aria-label="Your question"
-          placeholder="Ask about a hub or hazard"></textarea>
+          placeholder="Ask about a hub"></textarea>
         <button id="mic" class="btn-icon" type="button" aria-label="Speak your question" title="Speak your question" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
         </button>

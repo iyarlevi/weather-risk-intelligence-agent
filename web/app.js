@@ -75,23 +75,19 @@ function renderUser(text) {
 
 function renderAgent(resp, { restored = false } = {}) {
   const a = resp.answer;
-  const card = el("div", { class: "msg agent" });
+  const card = el("div", { class: `msg agent${restored ? "" : " fresh"}` });  // new answers ease in
   card.append(renderMarkdown(a.answer));
 
-  // Scores are 0-100, so the bar's width is the score itself.
+  // Scores are 0-100, so the gauge's width is the score itself.
   if (a.ranking.length) {
-    card.append(
-      el("table", { class: "result" },
-        el("thead", {}, el("tr", {}, el("th", {}, "Hub"), el("th", { class: "num" }, "Score"), el("th", {}, "Main driver"))),
-        el("tbody", {}, a.ranking.map((r) =>
-          el("tr", {},
-            el("td", { class: "name" }, `${r.rank}. ${r.name}`,
-              el("span", { class: "bar", style: `width:${Math.max(0, Math.min(100, r.score))}%` })),
-            el("td", { class: "num" }, r.score.toFixed(1)),
-            el("td", { class: "note" }, r.note))
-        ))
-      )
-    );
+    card.append(el("ol", { class: "ranks" }, a.ranking.map((r) =>
+      el("li", {},
+        el("span", { class: "no" }, r.rank),
+        el("span", { class: "name" }, r.name),
+        el("span", { class: "score", "aria-label": `score ${r.score.toFixed(1)} of 100` }, r.score.toFixed(1)),
+        el("span", { class: "note" }, r.note),
+        el("span", { class: "gauge" }, el("i", { style: `width:${Math.max(0, Math.min(100, r.score))}%` }))),
+    )));
   }
 
   // Key figures only when there's no ranking table (a ranking already shows its numbers).
@@ -155,11 +151,13 @@ async function ask(question) {
   renderUser(question);
 
   // Show elapsed time: answers take 10-20 s because the agent calls tools first.
-  const thinking = el("div", { class: "msg agent thinking" }, "Checking the data");
+  const secs = el("span", { class: "secs" });
+  const thinking = el("div", { class: "msg agent thinking" },
+    el("span", { class: "dial", "aria-hidden": "true" }), el("span", {}, "Checking the data", secs));
   messagesEl.append(thinking);
   scrollToBottom();
   const t0 = Date.now();
-  const timer = setInterval(() => { thinking.textContent = `Checking the data (${Math.round((Date.now() - t0) / 1000)}s)`; }, 1000);
+  const timer = setInterval(() => { secs.textContent = `, ${Math.round((Date.now() - t0) / 1000)} s`; }, 1000);
 
   try {
     const res = await fetch("/chat", {

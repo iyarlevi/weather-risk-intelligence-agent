@@ -149,13 +149,16 @@ const HubMap = (() => {
         const x0 = e.x + dx - (anchor === "end" ? w : anchor === "middle" ? w / 2 : 0);
         return { x0: x0 - 2, x1: x0 + w + 2, y0: e.y + dy - 11, y1: e.y + dy + 3 };
       };
+      const hit = (b, t) => b.x1 >= t.x0 && b.x0 <= t.x1 && b.y1 >= t.y0 && b.y0 <= t.y1;
       const free = (b, overDots) => b.x0 > 4 && b.x1 < size.w - 4 && taken.every((t) => t.of === e
-        || (t.dot && overDots) || b.x1 < t.x0 || b.x0 > t.x1 || b.y1 < t.y0 || b.y0 > t.y1);
+        || (t.dot && overDots) || !hit(b, t));
       // Try the side it's on first, so names don't jump around while the globe turns.
       const sides = [e.side, "right", "left", "top", "bottom"].filter((s, i, all) => s && all.indexOf(s) === i);
-      // If nothing is free, the names that matter most may cover a dot, but never another name.
+      // If nothing is free, the names that matter most may cover dots (as few as possible),
+      // but never another name.
+      const covers = (s) => taken.filter((t) => t.dot && t.of !== e && hit(box(spots[s]), t)).length;
       const side = sides.find((s) => free(box(spots[s])))
-        || (rank(e) < 3 && sides.find((s) => free(box(spots[s]), true)));
+        || (rank(e) < 3 && sides.filter((s) => free(box(spots[s]), true)).sort((a, b) => covers(a) - covers(b))[0]);
       const spot = spots[side || e.side || "right"];
       if (side) { e.side = side; taken.push({ of: null, ...box(spot) }); }  // room found: claim it
       e.label.classList.toggle("crowded", !side && rank(e) > 1);
